@@ -5,7 +5,7 @@ steps:
   - label: ":python: Unit tests"
     key: unit-tests
     command:
-      - "pip install --cache-dir .pip-cache --root-user-action=ignore -r requirements.txt"
+      - "pip install --root-user-action=ignore -r requirements.txt"
       - "python tests.py"
     plugins:
       - docker#v5.12.0:
@@ -13,18 +13,12 @@ steps:
           workdir: /app
           environment:
             - "PYTHONUNBUFFERED=1"
-    cache:
-      paths:
-        - ".pip-cache"
-      key: "pip-{{ checksum \"requirements.txt\" }}"
-      restore-keys:
-        - "pip-"
     timeout_in_minutes: 15
 
   - label: ":earth_africa: Compile translations"
     key: compile-translations
     command:
-      - "pip install --cache-dir .pip-cache --root-user-action=ignore -r requirements.txt"
+      - "pip install --root-user-action=ignore -r requirements.txt"
       - "flask translate compile"
     plugins:
       - docker#v5.12.0:
@@ -33,16 +27,4 @@ steps:
           environment:
             - "PYTHONUNBUFFERED=1"
             - "FLASK_APP=microblog.py"
-    cache:
-      paths:
-        - ".pip-cache"
-      key: "pip-{{ checksum \"requirements.txt\" }}"
-      restore-keys:
-        - "pip-"
     timeout_in_minutes: 15
-
-  - label: ":docker: Build image"
-    key: docker-build
-    command:
-      - "docker build -t microblog:ci ."
-    timeout_in_minutes: 25
