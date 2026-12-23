@@ -1,0 +1,49 @@
+# Buildkite pipeline for microblog (Flask Mega-Tutorial example app).
+#
+# This project ships no CI of its own and documents only a test suite and a
+# Docker/translation build. These steps run exactly the checks that can pass
+# for real without any external credentials:
+#
+#   * Tests  - the unittest suite in tests.py (uses an in-memory SQLite DB and
+#              disables Elasticsearch, so no services or secrets are needed).
+#   * Build  - install the pinned dependencies and compile the i18n catalogs
+#              with `flask translate compile` (the build step baked into the
+#              project's own Dockerfile / boot process).
+#   * Syntax - byte-compile every module as a fast sanity check.
+#
+# Every step runs in a pinned python:3.11-slim container. The repo's
+# requirements.txt pins 2023-era releases (e.g. psycopg2-binary 2.9.9,
+# greenlet 3.0.1) that only ship wheels for Python <= 3.12, so the project's
+# own `python:slim` base (now Python 3.13) cannot install them. Pinning the CI
+# interpreter here keeps the install reproducible without touching project code.
+
+agents:
+  queue: "linux-medium"
+
+steps:
+  - label: ":python: Tests (unittest)"
+    key: "tests"
+    command:
+      - "pip install --no-cache-dir -r requirements.txt"
+      - "python tests.py"
+    plugins:
+      - docker#v5.15.0:
+          image: "python:3.11-slim"
+
+  - label: ":building_construction: Build (deps + i18n compile)"
+    key: "build"
+    command:
+      - "pip install --no-cache-dir -r requirements.txt"
+      - "export FLASK_APP=microblog.py"
+      - "flask translate compile"
+    plugins:
+      - docker#v5.15.0:
+          image: "python:3.11-slim"
+
+  - label: ":mag: Syntax check (byte-compile)"
+    key: "syntax_check"
+    command:
+      - "python -m compileall -q app config.py microblog.py tests.py"
+    plugins:
+      - docker#v5.15.0:
+          image: "python:3.11-slim"
