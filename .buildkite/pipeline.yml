@@ -1,0 +1,46 @@
+# Buildkite CI for Microblog (the Flask Mega-Tutorial application).
+#
+# The repository ships no CI configuration, so these steps run the checks the
+# project itself defines:
+#
+#   * Tests  - the unittest suite in tests.py.
+#   * Build  - the build steps documented in the Dockerfile / Procfile:
+#              byte-compile every source module and compile the gettext
+#              translation catalogs (`flask translate compile`).
+#
+# Dependencies install into a fresh virtualenv so the pinned requirements do not
+# collide with the hosted agent's distutils-installed system packages (e.g.
+# blinker), which pip cannot uninstall.
+#
+# Not run here (and why): the repo defines no linter or type-checker config, and
+# running flake8 / mypy against the unmodified source reports real findings, so
+# neither is included. The full `docker build` is also not run: the project's
+# Dockerfile builds from `python:slim`, where psycopg2-binary has no wheel and
+# fails to compile (no pg_config). Changing any of that would mean editing the
+# project, which this change does not do.
+
+agents:
+  queue: "linux-small"
+
+steps:
+  - label: ":python: Tests (unittest)"
+    key: "tests"
+    command: |
+      apt-get update -qq && apt-get install -y -qq python3.10-venv
+      python3 -m venv .venv
+      . .venv/bin/activate
+      python -m pip install --upgrade pip
+      pip install -r requirements.txt
+      python tests.py
+
+  - label: ":hammer: Build (compile sources + translations)"
+    key: "build"
+    command: |
+      apt-get update -qq && apt-get install -y -qq python3.10-venv
+      python3 -m venv .venv
+      . .venv/bin/activate
+      python -m pip install --upgrade pip
+      pip install -r requirements.txt
+      python -m compileall app microblog.py config.py tests.py
+      export FLASK_APP=microblog.py
+      flask translate compile
